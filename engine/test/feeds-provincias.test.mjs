@@ -298,6 +298,8 @@ test('Corrientes workbook: seven columns, both blocks agree, the five reference 
   assert.deepEqual(refCheck(p.cols, corRef()), { ok: 5, bad: [] });
   assert.equal(corrientesLink(readFileSync(new URL('quiniela.html', COR_FX), 'utf8')), 'https://www.loteriacorrentina.gob.ar/_files/ugd/e7f41c_622ab22512d64c1a8e4089fe30511534.xlsx?dn=EXTRACTO%2520NOCTURNO.xlsx');
   assert.throws(() => corrientesLink('<a href="/_files/ugd/x.xlsx?dn=POCEADA%2520CORRENTINA.xlsx">'), ProvError);
+  assert.throws(() => corrientesLink('<a href="/_files/ugd/x.xlsx?dn=POCEADA%2520CORRENTINA.xlsx">'), e => e instanceof ProvError && !e.movedOn);
+  assert.throws(() => corrientesLink('<a href="/_files/ugd/y.xlsx?dn=EXTRACTO%2520PRIMERA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx">'), e => e instanceof ProvError && e.movedOn);
   const sheets = readXlsx(corBook());
   const cells = sheets[0].cells, ref = Object.keys(cells).find(k => cells[k] === p.cols.chaco[0] && /^U/.test(k));
   cells[ref] = '1111';
@@ -364,6 +366,18 @@ test('provincias feed: the draw night page without the workbook link is no failu
   const a = d.alerts.find(x => x.id.startsWith('prov-cor-'));
   assert.ok(a, 'down after three runs');
   assert.match(a.text, /Kept last good draws: Chaco \S+ \S+, Corrientes \S+ \S+;/);
+});
+
+test('provincias feed: a page that links the next morning extract instead of the Nocturna (Sunday night, 30.11) is no failure', async () => {
+  const { out, fixtures } = corRun();
+  const run = async iso => { const r = await runFeed(prov, { out, fixtures, now: new Date(iso), ua: 'test' }); assert.ok(r.ok, r.error); return JSON.parse(readFileSync(join(out, 'provincias.json'), 'utf8')).data; };
+  await run('2026-11-21T03:00:00Z');
+  writeFileSync(join(fixtures, 'provincias', 'quiniela.html'), '<!DOCTYPE html><html lang="es"><body><a href="https://www.loteriacorrentina.gob.ar/_files/ugd/y.xlsx?dn=EXTRACTO%2520PRIMERA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx">e</a></body></html>');
+  let d;
+  for (const iso of ['2026-11-22T14:50:00Z', '2026-11-22T15:20:00Z', '2026-11-22T15:50:00Z', '2026-11-22T16:20:00Z']) d = await run(iso);
+  assert.ok(!d.sources.failed.cor, 'the page moved on');
+  assert.deepEqual(d.sources.none.cor, ['2026-11-21 NOCT']);
+  assert.ok(!d.alerts.some(x => x.id.startsWith('prov-cor-')));
 });
 
 test('provincias: the Chaco page later fills the draw number of a workbook draw; a page that differs from the workbook drops the draw', () => {

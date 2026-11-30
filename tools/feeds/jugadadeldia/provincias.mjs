@@ -31,9 +31,16 @@ const MIS = 'https://www.loteriademisiones.com.ar/portal/juegos/';
 export const COR = 'https://www.loteriacorrentina.gob.ar/';
 export const COR_PAGE = COR + 'juegos/quiniela';
 // the press workbook of the latest Nocturna, as linked from the quiniela page (the file address changes when the lottery uploads a new file)
+// The page links only the workbook of the latest draw of each kind: from the morning on, the Primera one replaces the Nocturna
+// (seen 30.11 11:49 ART), so a page that links another draw's extract has moved on (ProvError .movedOn) - not a change of the page.
 export function corrientesLink(html) {
-  const m = [...String(html).matchAll(/href="([^"]*\/_files\/ugd\/[^"]+\.xlsx[^"]*)"/gi)].map(x => x[1].replace(/&amp;/g, '&')).find(u => /EXTRACTO(%2520|%20|\s|\+)NOCTURNO/i.test(u));
-  if (!m) throw new ProvError('Corrientes: no link to the Nocturna workbook on the quiniela page');
+  const links = [...String(html).matchAll(/href="([^"]*\/_files\/ugd\/[^"]+\.xlsx[^"]*)"/gi)].map(x => x[1].replace(/&amp;/g, '&'));
+  const m = links.find(u => /EXTRACTO(%2520|%20|\s|\+)NOCTURNO/i.test(u));
+  if (!m) {
+    const e = new ProvError('Corrientes: no link to the Nocturna workbook on the quiniela page');
+    e.movedOn = links.some(u => /EXTRACTO(%2520|%20|\s|\+)/i.test(u));
+    throw e;
+  }
   return new URL(m, COR).href;
 }
 const MIS_PAGE = t => MIS + MIS_PAGES[t] + '/';
@@ -198,13 +205,14 @@ export default {
     const night = nowMin >= minutes(GRID.NOCT) + 20 ? today : yesterday;
     const chaNight = out.refs.some(r => r.src === 'cha' && r.date === night && r.turno === 'NOCT') || (out.none.cha || []).includes(night + ' NOCT');
     // The page is asked as often as the workbook (a copy of the page cached for hours kept a moment without the link, 23.11);
-    // on the draw night the link may be missing while the new file goes up: not a failure, asked again next run.
+    // on the draw night the link may be missing while the new file goes up: not a failure, asked again next run; nor is a page that
+    // already links a later draw's extract (a night with no draw, such as Sunday, or a Nocturna replaced before it was read).
     if (!chaNight && OWN.cor.some(j => !has(j, night, 'NOCT'))) {
       const fresh = night === today ? 0.2 : 1;
       try {
         const page = (await ctx.getText(COR_PAGE, { ttlHours: fresh })).text;
         let link = null;
-        try { link = corrientesLink(page); } catch (e) { if (night !== today) throw e; okd('cor'); none('cor', night + ' NOCT'); }
+        try { link = corrientesLink(page); } catch (e) { if (night !== today && !e.movedOn) throw e; okd('cor'); none('cor', night + ' NOCT'); }
         if (link) {
           const p = parseCorrientes(readXlsx((await ctx.getBytes(link, { ttlHours: fresh })).buf));
           okd('cor');
