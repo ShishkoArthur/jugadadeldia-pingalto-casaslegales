@@ -3,9 +3,9 @@
 //   Tucumán (Caja Popular JSON; the server omits its intermediate CA: we add the pinned public intermediate, verification stays on),
 //   San Juan (CAS HTML by date), Chaco and Corrientes (Lotería Chaqueña HTML by date and turn; Corrientes is the Chaco copy: the
 //   Corrientes lottery publishes no extract page we can read), Misiones and Misiones Plus (IPLyC HTML, latest draw of each turn).
-// Second copy of the Nocturna of Chaco and Corrientes: the workbook the Corrientes lottery links from its quiniela page for the press
-// (latest Nocturna only, overwritten after each draw; seven columns, five of them the LOTBA/PBA/Santa Fe/Córdoba/Entre Ríos extracts).
-// It is asked for only while the Chaco page did not give the latest due Nocturna (a Chaco outage), and checked the same way.
+// Second copy of Chaco and Corrientes: the workbook the Corrientes lottery links from its quiniela page for the press (the latest
+// extract only, replaced after each draw; seven columns, five of them the LOTBA/PBA/Santa Fe/Córdoba/Entre Ríos extracts). It is asked
+// for only while the Chaco page did not give the latest due turn (a Chaco outage), and checked the same way.
 // Chaco and Misiones pages also print the Ciudad/Provincia (and Córdoba) extract of the same turn: those columns must equal our
 // LOTBA/PBA archive (quiniela-archivo.json) before the page is used - proof that the columns and places were read right.
 // Output: provincias.json (last 7 draw days) and provincias-archivo.json (up to 120 days; also the state: checked days, dropped keys,
@@ -17,7 +17,7 @@
 import tls from 'node:tls';
 import { join } from 'node:path';
 import { readFeed, zoneTime } from '../lib.mjs';
-import { tucumanIntermediate, parseTucumanDay, parseTucumanRegistro, parseSanJuan, parseChaco, parseMisiones, parseCorrientes, CHACO_CODES, MIS_PAGES, dmyDash, checkTwenty, ProvError } from './provincias-parse.mjs';
+import { tucumanIntermediate, parseTucumanDay, parseTucumanRegistro, parseSanJuan, parseChaco, parseMisiones, parseCorrientes, corTitle, CHACO_CODES, MIS_PAGES, dmyDash, checkTwenty, ProvError } from './provincias-parse.mjs';
 import { readXlsx } from '../../lib/xlsx.mjs';
 
 const TUC = 'https://resultadosquiniela.cajapopular.gov.ar/';
@@ -30,24 +30,27 @@ const CHA_PAGE = (d, t) => CHA + 'ver_extracto/' + dmyDash(d) + '/' + CHACO_CODE
 const MIS = 'https://www.loteriademisiones.com.ar/portal/juegos/';
 export const COR = 'https://www.loteriacorrentina.gob.ar/';
 export const COR_PAGE = COR + 'juegos/quiniela';
-// the press workbook of the latest Nocturna, as linked from the quiniela page (the file address changes when the lottery uploads a new file)
-// The page links only the workbook of the latest draw of each kind: from the morning on, the Primera one replaces the Nocturna
-// (seen 30.11 11:49 ART), so a page that links another draw's extract has moved on (ProvError .movedOn) - not a change of the page.
-export function corrientesLink(html) {
-  const links = [...String(html).matchAll(/href="([^"]*\/_files\/ugd\/[^"]+\.xlsx[^"]*)"/gi)].map(x => x[1].replace(/&amp;/g, '&'));
-  const m = links.find(u => /EXTRACTO(%2520|%20|\s|\+)NOCTURNO/i.test(u));
-  if (!m) {
-    const e = new ProvError('Corrientes: no link to the Nocturna workbook on the quiniela page');
-    e.movedOn = links.some(u => /EXTRACTO(%2520|%20|\s|\+)/i.test(u));
-    throw e;
+// The press workbooks linked from the quiniela page -> [{ turno, url }]. The page links the latest extract only (from the morning on
+// the Primera one replaces the Nocturna, seen 30.11); the file address changes when the lottery uploads a new file.
+export function corrientesLinks(html) {
+  const out = [];
+  for (const x of String(html).matchAll(/href="([^"]*\/_files\/ugd\/[^"]+\.xlsx[^"]*)"/gi)) {
+    const u = x[1].replace(/&amp;/g, '&');
+    let name = u;
+    try { name = decodeURIComponent(decodeURIComponent(u)); } catch { }
+    const m = /EXTRACTO\s+(.+?)\.xlsx/i.exec(name.replace(/\+/g, ' '));
+    if (!m) continue;
+    const turno = corTitle(m[1]);
+    if (!turno) throw new ProvError('Corrientes: extract workbook of an unknown turn: ' + m[1].slice(0, 40));
+    if (!out.some(l => l.turno === turno)) out.push({ turno, url: new URL(u, COR).href });
   }
-  return new URL(m, COR).href;
+  return out;
 }
 const MIS_PAGE = t => MIS + MIS_PAGES[t] + '/';
 const KEEP_DAYS = 120, DAYS_OUT = 7, BACK_DAYS = 21, BACK_PER_RUN = 1, STALE = 3, FORMAT_RUNS = 3, NET_RUNS = 2;
-export const SRCS = { tuc: 'Tucumán (Caja Popular)', sj: 'San Juan (CAS)', cha: 'Chaco and Corrientes (Lotería Chaqueña)', mis: 'Misiones (IPLyC)', cor: 'Chaco and Corrientes Nocturna (Lotería Correntina workbook)' };
+export const SRCS = { tuc: 'Tucumán (Caja Popular)', sj: 'San Juan (CAS)', cha: 'Chaco and Corrientes (Lotería Chaqueña)', mis: 'Misiones (IPLyC)', cor: 'Chaco and Corrientes (Lotería Correntina workbooks)' };
 const OWN = { cha: ['chaco', 'corrientes'], mis: ['misiones', 'misiones-plus'], cor: ['chaco', 'corrientes'] };
-const ALT = { src: 'cor', turnos: ['NOCT'], who: 'Lotería Correntina', url: COR };
+const ALT = { src: 'cor', turnos: ['PREV', 'PRIM', 'MATU', 'VESP', 'NOCT'], who: 'Lotería Correntina', url: COR };
 // LOTBA grid (Chaco and Misiones draw at the same times): a turn page is asked for only after its time + 20 minutes.
 const GRID = { PREV: '10:15', PRIM: '12:00', MATU: '15:00', VESP: '18:00', NOCT: '21:00' };
 const GRID_T = Object.keys(GRID);
@@ -201,23 +204,28 @@ export default {
       if (d === today || (d === yesterday && empty && (haveAny || drawn))) complete = false;
       if (d < today && complete) out.checkedNew.cha.push(d);
     }
-    // Corrientes workbook: the latest Nocturna, only while the Chaco page did not give the due one (not drawn that night: skipped too)
-    const night = nowMin >= minutes(GRID.NOCT) + 20 ? today : yesterday;
-    const chaNight = out.refs.some(r => r.src === 'cha' && r.date === night && r.turno === 'NOCT') || (out.none.cha || []).includes(night + ' NOCT');
-    // The page is asked as often as the workbook (a copy of the page cached for hours kept a moment without the link, 23.11);
-    // on the draw night the link may be missing while the new file goes up: not a failure, asked again next run; nor is a page that
-    // already links a later draw's extract (a night with no draw, such as Sunday, or a Nocturna replaced before it was read).
-    if (!chaNight && OWN.cor.some(j => !has(j, night, 'NOCT'))) {
-      const fresh = night === today ? 0.2 : 1;
+    // Corrientes workbooks: the latest extract the page links, only while the Chaco page did not give the latest due turn (a Chaco
+    // outage; a turn not drawn, such as on Sunday, skipped too). The latest due turn: the last one of today past its time + 20 minutes,
+    // before the first one yesterday's Nocturna. The page is asked as often as the workbook while the turn is new (a copy of the page
+    // cached for hours kept a moment without the link, 23.11). A page without the due turn's workbook is no failure (not up yet, or
+    // already replaced by a later one); a page without any extract workbook is, from the day after the due turn on.
+    const dueT = [...GRID_T].reverse().find(t => nowMin >= minutes(GRID[t]) + 20);
+    const due = dueT ? { d: today, t: dueT } : { d: yesterday, t: 'NOCT' };
+    const chaDue = out.refs.some(r => r.src === 'cha' && r.date === due.d && r.turno === due.t) || (out.none.cha || []).includes(due.d + ' ' + due.t);
+    if (!chaDue && OWN.cor.some(j => !has(j, due.d, due.t))) {
+      const fresh = due.d === today ? 0.2 : 1;
       try {
-        const page = (await ctx.getText(COR_PAGE, { ttlHours: fresh })).text;
-        let link = null;
-        try { link = corrientesLink(page); } catch (e) { if (night !== today && !e.movedOn) throw e; okd('cor'); none('cor', night + ' NOCT'); }
-        if (link) {
-          const p = parseCorrientes(readXlsx((await ctx.getBytes(link, { ttlHours: fresh })).buf));
-          okd('cor');
+        const links = corrientesLinks((await ctx.getText(COR_PAGE, { ttlHours: fresh })).text);
+        if (!links.length && due.d !== today) throw new ProvError('Corrientes: no link to an extract workbook on the quiniela page');
+        let got = false;
+        for (const L of links) {
+          const p = parseCorrientes(readXlsx((await ctx.getBytes(L.url, { ttlHours: 6 })).buf));
+          if (p.turno !== L.turno) throw new ProvError('Corrientes: the ' + L.turno + ' workbook holds the ' + p.turno + ' extract');
           out.refs.push({ src: 'cor', ...p });
+          if (p.date === due.d && p.turno === due.t) got = true;
         }
+        okd('cor');
+        if (!got) none('cor', due.d + ' ' + due.t);
       } catch (e) { fail('cor', e.message.startsWith('Corrientes') ? e.message : 'Corrientes workbook: ' + e.message, e); }
     }
     // Misiones: the latest draw of each turn page (no other date can be asked for)

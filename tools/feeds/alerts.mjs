@@ -93,7 +93,8 @@ const PREP = {
   feed_ok: (p, T) => ({ duration: fmtDuration(p.durationMs || 0, T) }),
   load_error: (p, T) => ({ raw: H(why(T, p.raw).html) }),
   prov_down: (p, T) => {
-    const ext = p.kind !== 'format', turnos = p.backup ? p.backup.turnos.map(t => TURN_NAMES[t] || t).join(', ') : '';
+    const all = p.backup && Object.keys(TURN_NAMES).every(t => p.backup.turnos.includes(t));
+    const ext = p.kind !== 'format', turnos = !p.backup ? '' : all ? fill(T.templates.turns_all) : p.backup.turnos.map(t => TURN_NAMES[t] || t).join(', ');
     return { since: p.since ? fmtIso(p.since.replace(' ', 'T') + ':00Z') : '', kind: H(fill(T.templates[ext ? 'prov_kind_net' : 'prov_kind_format']) + '. ' + why(T, p.raw).html),
       backup: H(p.backup ? fill(T.templates.prov_backup, { turnos, who: p.backup.who }) : ''), todo: H(fill(ext ? T.templates.todo_external : T.todoDefault)),
       external: ext ? { backup: turnos } : null };

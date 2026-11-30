@@ -207,9 +207,10 @@ export function parseMisiones(html, turno) {
   return { date, turno, sorteo: Number(info[2]), cols };
 }
 
-// Corrientes  Instituto de Lotería y Casinos de Corrientes: the workbook "EXTRACTO NOCTURNO.xlsx" linked from the quiniela page of
-//             loteriacorrentina.gob.ar ("Descargar últimos extractos para medios"); overwritten after every Nocturna, so it holds the
-//             latest Nocturna only. One sheet with the same extract drawn twice (two blocks side by side): a header row with the seven
+// Corrientes  Instituto de Lotería y Casinos de Corrientes: the workbooks "EXTRACTO <TURN>.xlsx" linked from the quiniela page of
+//             loteriacorrentina.gob.ar ("Descargar últimos extractos para medios"): the page links the latest one only (from the morning
+//             on "EXTRACTO PRIMERA DE LA MAÑANA" replaces "EXTRACTO NOCTURNO", seen 2026-11-30). The sheet title names the turn
+//             ("NOCTURNA", "LA PRIMERA DE LA MAÑANA"). One sheet with the same extract drawn twice (two blocks side by side): a header row with the seven
 //             columns Correntina, Ciudad B.A., Bonaerense, Santa Fe, Córdoba, Entre Ríos, Chaco; under each header the labels 1º-20º,
 //             each followed in its row by the 4-digit number; "SORTEO Nº", "FECHA DE SORTEO" (Excel day serial), "HORA DE SORTEO".
 //             The second block carries places 1º-10º only; every block must agree with the full one cell by cell. The draw number is the Correntina one (not the number the Chaco page prints).
@@ -218,9 +219,14 @@ const colNum = ref => { let n = 0; for (const ch of /^[A-Z]+/.exec(ref)[0]) n = 
 const rowNum = ref => Number(/\d+$/.exec(ref)[0]);
 const serialIso = v => { const n = Number(v); if (!Number.isFinite(n) || n < 40000 || n > 60000) return null; return new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5).toISOString().slice(0, 10); };
 const serialTime = v => { const n = Number(v); if (!Number.isFinite(n) || n < 0 || n >= 1) return null; const m = Math.round(n * 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+// sheet titles (folded, without spaces) -> turn; Previa, Matutina and Vespertina not seen yet, named like the other two
+const COR_TITLES = [[/^(LA)?PREVIA$/, 'PREV'], [/^(LA)?PRIMERA(DELAMANANA)?$/, 'PRIM'], [/^(LA)?MATUTIN[AO]$/, 'MATU'], [/^(LA)?VESPERTIN[AO]$/, 'VESP'], [/^(LA)?NOCTURN[AO]$/, 'NOCT']];
+export const corTitle = v => { const k = fold(String(v)).replace(/ /g, ''); const m = COR_TITLES.find(([re]) => re.test(k)); return m ? m[1] : null; };
 export function parseCorrientes(sheets) {
-  const sheet = (sheets || []).find(s => Object.values(s.cells).some(v => fold(String(v)).replace(/ /g, '') === 'NOCTURNA'));
-  if (!sheet) bad('Corrientes: no sheet titled NOCTURNA');
+  const sheet = (sheets || []).find(s => Object.values(s.cells).some(corTitle));
+  if (!sheet) bad('Corrientes: no sheet titled with a turn');
+  const turnos = [...new Set(Object.values(sheet.cells).map(corTitle).filter(Boolean))];
+  if (turnos.length !== 1) bad('Corrientes: sheet titled with ' + turnos.join(','));
   const cells = Object.entries(sheet.cells).map(([ref, v]) => ({ r: rowNum(ref), c: colNum(ref), v: String(v).trim() })).filter(x => x.v);
   const right = (x, max = Infinity) => cells.filter(y => y.r === x.r && y.c > x.c && y.c < max).sort((a, b) => a.c - b.c)[0];
   const labelled = re => [...new Set(cells.filter(x => re.test(fold(x.v))).map(x => { const y = right(x); return y ? y.v : null; }))];
@@ -279,5 +285,5 @@ export function parseCorrientes(sheets) {
     for (const l of got[id]) if (l.join('') !== full.slice(0, l.length).join('')) bad('Corrientes ' + date + ' ' + id + ': the blocks of the sheet differ');
     cols[id] = full;
   }
-  return { date, turno: 'NOCT', sorteo: Number(sorteos[0]), hour, blocks, cols };
+  return { date, turno: turnos[0], sorteo: Number(sorteos[0]), hour, blocks, cols };
 }

@@ -149,11 +149,13 @@
   - **San Juan** — CAS: `cas.gob.ar/?fecha=D` (серверный HTML; блоки «SORTEO VESPERTINO N° 7413 03/11/2026», 1°–20°).
   - **Chaco + Corrientes** — Lotería Chaqueña: `loteria.chaco.gov.ar/ver_extracto/DD-MM-YYYY/<PRE|PRI|MAT|Ves|NOC>` (колонки Prov. Bs As,
     Ciudad Bs As, Chaqueña, Correntina, Cordoba).
-  - **Вторая копия Nocturna Chaco + Corrientes** (источник `cor`, с 21.11) — xlsx «para medios» Lotería Correntina: ссылка
-    «EXTRACTO NOCTURNO.xlsx» со страницы `loteriacorrentina.gob.ar/juegos/quiniela` (адрес файла меняется — ищем каждый раз),
-    только последняя Nocturna, файл перезаписывается после тиража. Разбор `tools/lib/xlsx.mjs` (zip без зависимостей) +
+  - **Вторая копия Chaco + Corrientes** (источник `cor`: с 21.11 только Nocturna, с 30.11 любой тираж) — xlsx «para medios»
+    Lotería Correntina: ссылка «EXTRACTO <тираж>.xlsx» со страницы `loteriacorrentina.gob.ar/juegos/quiniela` (адрес файла меняется —
+    ищем каждый раз). На странице только таблица последнего тиража: утром «EXTRACTO PRIMERA DE LA MAÑANA» сменяет «EXTRACTO
+    NOCTURNO»; тираж узнаём по названию файла и по заголовку листа (NOCTURNA, LA PRIMERA DE LA MAÑANA; Previa, Matutina, Vespertina
+    пока не видели — названия по образцу). Разбор `tools/lib/xlsx.mjs` (zip без зависимостей) +
     `parseCorrientes`: семь колонок (Correntina, Ciudad, Bonaerense, Santa Fe, Córdoba, Entre Ríos, Chaco), два блока (1–20 и 1–10)
-    обязаны совпасть. Запрашивается, только пока страница Chaco не дала последнюю положенную Nocturna (сбой Chaco); сверка — те же
+    обязаны совпасть. Запрашивается, только пока страница Chaco не дала последний положенный тираж (сбой Chaco; положенный — последний за сегодня, чьё время + 20 мин прошло, до первого — вчерашняя Nocturna). Страница без таблицы положенного тиража — не сбой (ещё не выложили или уже сменили); без единой таблицы — сбой со следующего дня; сверка — те же
     пять колонок с нашим архивом. Номер тиража в файле — свой у Корриентеса, не берём: его дописывает страница Chaco, когда вернётся
     (если её цифры другие — тираж снимается как конфликт). Тираж из файла помечен `v: "cor"`, значок «verificada · planilla de Corrientes».
   - **Misiones** (+ Misionera Plus) — IPLyC: `loteriademisiones.com.ar/portal/juegos/quiniela-<турно>/` — только последний тираж турно

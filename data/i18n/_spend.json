@@ -1,5 +1,5 @@
 {
- "total": 9.4544,
+ "total": 9.4708,
  "runs": [
   {
    "at": "2026-11-04T12:21:12.652Z",
@@ -252,6 +252,12 @@
    "site": "pingalto",
    "what": "strings",
    "usd": 0.0009
+  },
+  {
+   "at": "2026-11-30T17:22:31.108Z",
+   "site": "jugadadeldia",
+   "what": "strings",
+   "usd": 0.0164
   }
  ]
 }

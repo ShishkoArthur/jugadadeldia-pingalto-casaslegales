@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseTucumanDay, parseTucumanRegistro, tucumanIntermediate, parseSanJuan, parseChaco, parseMisiones, parseCorrientes, ProvError, dmyDash, CHACO_CODES } from '../../tools/feeds/jugadadeldia/provincias-parse.mjs';
 import { readXlsx } from '../../tools/lib/xlsx.mjs';
-import prov, { refCheck, sourceState, isDown, kindOf, corrientesLink } from '../../tools/feeds/jugadadeldia/provincias.mjs';
+import prov, { refCheck, sourceState, isDown, kindOf, corrientesLinks } from '../../tools/feeds/jugadadeldia/provincias.mjs';
 import lot, { parseLoto, parseTelekino, parseCas, parseMza, pdfBbox, behindOf, LotError } from '../../tools/feeds/jugadadeldia/loterias.mjs';
 import { runFeed } from '../../tools/feeds/run.mjs';
 
@@ -296,15 +296,20 @@ test('Corrientes workbook: seven columns, both blocks agree, the five reference 
   assert.equal(p.cols.corrientes[19], '0249', 'place 20 has a label without the degree sign in the file');
   assert.deepEqual(p.cols.chaco.slice(0, 3), ['4908', '1392', '0273']);
   assert.deepEqual(refCheck(p.cols, corRef()), { ok: 5, bad: [] });
-  assert.equal(corrientesLink(readFileSync(new URL('quiniela.html', COR_FX), 'utf8')), 'https://www.loteriacorrentina.gob.ar/_files/ugd/e7f41c_622ab22512d64c1a8e4089fe30511534.xlsx?dn=EXTRACTO%2520NOCTURNO.xlsx');
-  assert.throws(() => corrientesLink('<a href="/_files/ugd/x.xlsx?dn=POCEADA%2520CORRENTINA.xlsx">'), ProvError);
-  assert.throws(() => corrientesLink('<a href="/_files/ugd/x.xlsx?dn=POCEADA%2520CORRENTINA.xlsx">'), e => e instanceof ProvError && !e.movedOn);
-  assert.throws(() => corrientesLink('<a href="/_files/ugd/y.xlsx?dn=EXTRACTO%2520PRIMERA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx">'), e => e instanceof ProvError && e.movedOn);
+  assert.deepEqual(corrientesLinks(readFileSync(new URL('quiniela.html', COR_FX), 'utf8')), [{ turno: 'NOCT', url: 'https://www.loteriacorrentina.gob.ar/_files/ugd/e7f41c_622ab22512d64c1a8e4089fe30511534.xlsx?dn=EXTRACTO%2520NOCTURNO.xlsx' }]);
+  assert.deepEqual(corrientesLinks('<a href="/_files/ugd/x.xlsx?dn=POCEADA%2520CORRENTINA.xlsx">'), []);
+  assert.deepEqual(corrientesLinks('<a href="https://www.loteriacorrentina.gob.ar/_files/ugd/e7f41c_b5e2ab98b55441d3beb459c56bb70d6d.xlsx?dn=EXTRACTO%2520PRIMERA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx">').map(l => l.turno), ['PRIM']);
+  assert.throws(() => corrientesLinks('<a href="/_files/ugd/z.xlsx?dn=EXTRACTO%2520ESPECIAL.xlsx">'), ProvError);
   const sheets = readXlsx(corBook());
   const cells = sheets[0].cells, ref = Object.keys(cells).find(k => cells[k] === p.cols.chaco[0] && /^U/.test(k));
   cells[ref] = '1111';
   assert.throws(() => parseCorrientes(sheets), /blocks of the sheet differ/);
   assert.throws(() => parseCorrientes([{ name: 'x', cells: { A1: 'MATUTINA' } }]), ProvError);
+  assert.throws(() => parseCorrientes([{ name: 'x', cells: { A1: 'MATUTINA', B1: 'NOCTURNA' } }]), /titled with/);
+  const q = parseCorrientes(readXlsx(readFileSync(new URL('primera-2026-11-30.xlsx', COR_FX))));
+  assert.deepEqual([q.date, q.turno, q.sorteo, q.hour, q.blocks], ['2026-11-30', 'PRIM', 17975, '12:00', 2]);
+  assert.deepEqual(q.cols.chaco.slice(0, 3), ['7102', '7099', '3612']);
+  assert.deepEqual(refCheck(q.cols, Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL('quiniela-archivo.json', COR_FX), 'utf8')).data.draws[1].j).map(([k, v]) => [k, v[0]]))), { ok: 5, bad: [] });
 });
 
 function corRun() {
@@ -327,7 +332,7 @@ test('provincias feed: while the Chaco page does not answer, the Corrientes work
   assert.equal(co.n.slice(0, 12), '438251940765');
   for (const e of [ch, co]) { assert.equal(e.v, 'cor'); assert.equal(e.c, 5); assert.ok(!('s' in e), 'the workbook number is the Correntina one: not used'); }
   assert.ok(d.sources.ok.cor >= 1 && d.sources.failed.cha >= 1, 'Chaco fails, the workbook answers');
-  assert.deepEqual(d.jurs.find(J => J.id === 'corrientes').alt.turnos, ['NOCT']);
+  assert.deepEqual(d.jurs.find(J => J.id === 'corrientes').alt.turnos, ['PREV', 'PRIM', 'MATU', 'VESP', 'NOCT']);
   // the next run has the night: the workbook is not asked again
   const r2 = await runFeed(prov, { out, fixtures, now: new Date(NIGHT), ua: 'test' });
   assert.ok(r2.ok, r2.error);
@@ -350,7 +355,7 @@ test('provincias feed: a source that does not answer is asked once per run; the 
   assert.ok((await runFeed(prov, { out, fixtures, now: new Date('2026-11-21T07:00:00Z'), ua: 'test' })).ok);
   const e = JSON.parse(readFileSync(join(out, 'provincias.json'), 'utf8')).data;
   assert.equal(e.alerts.length, 1);
-  assert.match(e.alerts[0].text, /^provincias: Chaco and Corrientes \(Lotería Chaqueña\) failing since .* no answer: .*; the other provinces publish\. Backup: NOCT from Lotería Correntina\.$/);
+  assert.match(e.alerts[0].text, /^provincias: Chaco and Corrientes \(Lotería Chaqueña\) failing since .* no answer: .*; the other provinces publish\. Backup: PREV,PRIM,MATU,VESP,NOCT from Lotería Correntina\.$/);
 });
 
 test('provincias feed: the draw night page without the workbook link is no failure; the next day it is, and the alert names the Chaco and Corrientes draws kept', async () => {
@@ -368,15 +373,28 @@ test('provincias feed: the draw night page without the workbook link is no failu
   assert.match(a.text, /Kept last good draws: Chaco \S+ \S+, Corrientes \S+ \S+;/);
 });
 
-test('provincias feed: a page that links the next morning extract instead of the Nocturna (Sunday night, 30.11) is no failure', async () => {
+test('provincias feed: while Chaco is down, the Primera workbook brings the Primera of Chaco and Corrientes (30.11)', async () => {
   const { out, fixtures } = corRun();
   const run = async iso => { const r = await runFeed(prov, { out, fixtures, now: new Date(iso), ua: 'test' }); assert.ok(r.ok, r.error); return JSON.parse(readFileSync(join(out, 'provincias.json'), 'utf8')).data; };
   await run('2026-11-21T03:00:00Z');
-  writeFileSync(join(fixtures, 'provincias', 'quiniela.html'), '<!DOCTYPE html><html lang="es"><body><a href="https://www.loteriacorrentina.gob.ar/_files/ugd/y.xlsx?dn=EXTRACTO%2520PRIMERA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx">e</a></body></html>');
+  writeFileSync(join(fixtures, 'provincias', 'quiniela.html'), '<!DOCTYPE html><html lang="es"><body><a href="https://www.loteriacorrentina.gob.ar/_files/ugd/e7f41c_b5e2ab98b55441d3beb459c56bb70d6d.xlsx?dn=EXTRACTO%2520PRIMERA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx">e</a></body></html>');
+  const d = await run('2026-11-30T15:25:00Z');
+  assert.ok(!d.sources.failed.cor && d.sources.ok.cor >= 1);
+  for (const j of ['chaco', 'corrientes']) {
+    const e = d.draws.find(x => x.j === j && x.d === '2026-11-30' && x.t === 'PRIM');
+    assert.ok(e && e.v === 'cor' && e.c === 5, j);
+  }
+  assert.equal(d.draws.find(x => x.j === 'chaco' && x.d === '2026-11-30' && x.t === 'PRIM').n.slice(0, 8), '71027099');
+});
+
+test('provincias feed: a page that still links an older extract (Sunday night with no draw) is no failure', async () => {
+  const { out, fixtures } = corRun();
+  const run = async iso => { const r = await runFeed(prov, { out, fixtures, now: new Date(iso), ua: 'test' }); assert.ok(r.ok, r.error); return JSON.parse(readFileSync(join(out, 'provincias.json'), 'utf8')).data; };
+  await run('2026-11-21T03:00:00Z');
   let d;
-  for (const iso of ['2026-11-22T14:50:00Z', '2026-11-22T15:20:00Z', '2026-11-22T15:50:00Z', '2026-11-22T16:20:00Z']) d = await run(iso);
-  assert.ok(!d.sources.failed.cor, 'the page moved on');
-  assert.deepEqual(d.sources.none.cor, ['2026-11-21 NOCT']);
+  for (const iso of ['2026-11-30T12:00:00Z', '2026-11-30T12:30:00Z', '2026-11-30T13:00:00Z', '2026-11-30T13:20:00Z']) d = await run(iso);
+  assert.ok(!d.sources.failed.cor, 'the Sunday Nocturna was not drawn');
+  assert.deepEqual(d.sources.none.cor, ['2026-11-29 NOCT']);
   assert.ok(!d.alerts.some(x => x.id.startsWith('prov-cor-')));
 });
 

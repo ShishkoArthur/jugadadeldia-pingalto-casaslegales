@@ -153,6 +153,9 @@ test('alerts: a source down on its side asks for nothing (owner 2026-11-22), nam
   assert.equal(a.sev, 'yellow');
   assert.ok(a.text.includes(fill(T.templates.todo_external)) && !a.text.includes(T.todoDefault));
   assert.ok(a.text.includes(fill(T.templates.prov_backup, { turnos: 'Nocturna', who: 'Lotería Correntina' })));
+  const all = prov('net', true);
+  const [pa] = problemsOf(health({ notices: [{ ...all, text: all.text.replace('Backup: NOCT', 'Backup: PREV,PRIM,MATU,VESP,NOCT') }] }));
+  assert.ok(renderAlert(pa.tpl, pa.params, { site: 'jugadadeldia', scope: pa.scope, now: NOW }).text.includes(fill(T.templates.prov_backup, { turnos: fill(T.templates.turns_all), who: 'Lotería Correntina' })), 'every turn: named as all draws');
   const [f] = problemsOf(health({ notices: [prov('format', false)] }));
   const b = renderAlert(f.tpl, f.params, { site: 'jugadadeldia', scope: f.scope, now: NOW });
   assert.ok(b.text.includes(T.todoDefault) && !b.text.includes(fill(T.templates.todo_external)) && !b.external, 'a changed page is ours to fix');
