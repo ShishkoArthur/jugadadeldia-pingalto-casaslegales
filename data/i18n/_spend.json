@@ -1,5 +1,5 @@
 {
- "total": 9.4708,
+ "total": 9.4783,
  "runs": [
   {
    "at": "2026-11-04T12:21:12.652Z",
@@ -258,6 +258,12 @@
    "site": "jugadadeldia",
    "what": "strings",
    "usd": 0.0164
+  },
+  {
+   "at": "2026-12-01T11:39:34.125Z",
+   "site": "jugadadeldia",
+   "what": "strings",
+   "usd": 0.0075
   }
  ]
 }

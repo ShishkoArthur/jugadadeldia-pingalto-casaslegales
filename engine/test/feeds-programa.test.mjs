@@ -243,3 +243,13 @@ test('browser (client/turnos.js): the feed shape check, the current month on, th
   assert.deepEqual(timesOf(nov.map(r => [r.n, r.d, r.t, r.type, r.j]), 'Nocturna', 6), ['21:00']);
   assert.deepEqual(timesOf(rows, 'Otra'), []);
 });
+
+test('browser (client/turnos.js): the usual hour of a turn and the days with another one (24/12 and 31/12 of 2026)', async () => {
+  const { regularTime, timesText } = await import('../../sites/jugadadeldia/client/turnos.js');
+  const rows = december(simple()).map(r => [r.n, r.d, r.type === 'Nocturna' && /-(24|31)$/.test(r.d) ? '15:00' : r.t, r.type, r.j]);
+  assert.equal(regularTime(rows, 'Nocturna'), '21:00');
+  assert.equal(timesText(rows, 'Nocturna'), '21:00 (24/12 y 31/12: 15:00)');
+  assert.equal(timesText(rows, 'La Previa'), '10:15');
+  assert.equal(timesText(rows, 'Otra'), '');
+  assert.equal(regularTime(rows, 'Otra'), null);
+});

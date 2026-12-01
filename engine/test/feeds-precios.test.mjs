@@ -70,6 +70,18 @@ test('every other cited value of 2026-11 is confirmed; a changed one is reported
   const c = confirmFacts(facts.QUI, QUI().replace(/SETENTA \(70\) VECES lo apostado/g, 'OCHENTA (80) VECES lo apostado'), NOV, 'QUI');
   assert.deepEqual(c.changed, ['lotba.quiniela.pay-2']);
   assert.ok(confirmFacts(facts.QUI, QUI().replace(/21:00/g, '21:30'), NOV, 'QUI').changed.includes('lotba.quiniela.time-nocturna'));
+  let k = 0;
+  const twoDays = QUI().replace(/(\d{5}\s+\d{1,2}\/11\/2026\s+)21:00/g, (m, a) => (k++ < 2 ? a + '15:00' : m));
+  assert.equal(k > 2, true);
+  assert.ok(confirmFacts(facts.QUI, twoDays, NOV, 'QUI').confirmed.includes('lotba.quiniela.time-nocturna'), 'two days with another hour (24/12 and 31/12 of 2026) keep the usual hour');
+});
+
+test('Loto Plus price: the header split over three lines (programme of 2026-12) is still the draw table', () => {
+  const lines = LTO().split('\n'), h = lines.findIndex(l => /^\s*Sorteo\s+Fecha\s+Hora\b.*valor apuesta\s*$/.test(l));
+  assert.ok(h > 0);
+  const split = [...lines.slice(0, h), '                         Valor', lines[h].replace(/\s+valor apuesta\s*$/, ''), '                        apuesta', ...lines.slice(h + 1)].join('\n');
+  assert.deepEqual(extractPrices('LTO', split, NOV), { values: { 'lotba.loto.price': 4000 }, problems: {} });
+  assert.deepEqual(extractPrices('LTO', 'Sorteo  Fecha  Hora  Pago  Prescripción\n  apuesta\n', NOV).problems, { 'lotba.loto.price': 'no draw table' }, 'no "Valor" around the header');
 });
 
 test('plausibility: range and jump', () => {

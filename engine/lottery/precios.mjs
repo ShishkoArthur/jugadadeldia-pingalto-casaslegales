@@ -63,16 +63,17 @@ export function esAmount(s) {
 }
 
 // The ordinary price of the Loto Plus draws of the month: the first draw table of the document ("Sorteo Fecha Hora ... valor
-// apuesta"), rows "3932 4/11/2026 22:00 5/11/2026 4/12/2026 $ 4.000"; draws marked * are extraordinary (another price).
+// apuesta"), rows "3932 4/11/2026 22:00 5/11/2026 4/12/2026 $ 4.000"; draws marked * are extraordinary (another price). The 2026-12
+// programme splits the header: "Valor" on the line above "Sorteo Fecha Hora Pago Prescripción", "apuesta" and "Premios" below it.
 function lotoPrice(layoutText, ym) {
   const lines = layoutText.split('\n');
-  const h = lines.findIndex(l => /^\s*Sorteo\s+Fecha\s+Hora\b.*valor apuesta\s*$/.test(l));
+  const h = lines.findIndex((l, k) => /^\s*Sorteo\s+Fecha\s+Hora\b/.test(l) && /\bvalor\b[\s\S]*\bapuesta\b/i.test(lines.slice(Math.max(0, k - 1), k + 2).join('\n')));
   if (h < 0) return { error: 'no draw table' };
   const rows = [];
   let i = h + 1;
   for (; i < lines.length; i++) {
     const l = lines[i];
-    if (!l.trim() || (!rows.length && /^\s*Premios\s*$/.test(l))) continue;
+    if (!l.trim() || (!rows.length && /^\s*(Premios|apuesta)\s*$/i.test(l))) continue;
     const m = /^\s*(\d{4})(\*?)\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d\d:\d\d)\s+\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}\/\d{1,2}\/\d{4}\s+\$\s*(\d[\d.]*)\s*$/.exec(l);
     if (!m) break;
     const d = m[5] + '-' + m[4].padStart(2, '0') + '-' + m[3].padStart(2, '0');
@@ -147,7 +148,12 @@ export function confirmFacts(facts, text, ym, juego) {
     if (TIMES[f.id]) {
       let rs = (rows || []).filter(r => r.type === TIMES[f.id]);
       if (f.id.includes('saturday')) rs = rs.filter(r => new Date(r.d + 'T12:00:00Z').getUTCDay() === 6);
-      (rs.length && rs.every(r => r.t === f.value) ? confirmed : changed).push(f.id);
+      // the usual hour of the turn (most of its draws): a few days with another hour (24/12 and 31/12 of 2026) are shown by the pages
+      // from the programme itself, they do not change the cited hour
+      const n = {};
+      for (const r of rs) n[r.t] = (n[r.t] || 0) + 1;
+      const usual = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+      (usual && usual[0] === f.value && usual[1] * 2 > rs.length ? confirmed : changed).push(f.id);
       continue;
     }
     (hasQuote(flat, true, f.quote) ? confirmed : changed).push(f.id);

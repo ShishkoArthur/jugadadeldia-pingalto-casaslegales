@@ -8,6 +8,7 @@ import { fmt } from '../../../engine/games/num.mjs';
 import { hero, webPage, crumbs, btn, tiles, ICONS, cite, faq, faqLd } from './parts.mjs';
 import { program } from './guias.mjs';
 import { PROG_TYPES } from '../../../engine/lottery/programa.mjs';
+import { regularTime } from '../client/turnos.js';
 
 const FEED = '/data/feeds/';
 const J = Object.fromEntries(JURS.map(j => [j.id, j]));
@@ -186,9 +187,11 @@ const TURN_PV = { NOCT: 'La Nocturna', MATU: 'La Matutina', VESP: 'La Vespertina
 const turnName = t => PROG_TYPES.find(x => x.turno === t).name;
 // 'la Matutina' but 'La Previa' (the article is part of some turn names)
 const theTurn = (n, cap) => /^La /.test(n) ? (cap ? n : 'la ' + n.slice(3)) : (cap ? 'La ' : 'la ') + n;
-const turnTime = t => { const name = turnName(t), set = [...new Set(program().rows.filter(r => r.type === name).map(r => r.t))]; return set.join(' / '); };
-const turnSpan = t => '<span data-tt="' + turnName(t) + '">' + turnTime(t) + '</span>';
-const turnTiles = (h, except) => tiles(h, TURNS.filter(x => x.path !== except).map((x, i) => [x.path, turnName(x.t), 'a las ' + turnSpan(x.t), COLORS[(i + 2) % COLORS.length], ICONS.pin]));
+// the usual hour of a turn (most of its draws of the month); the page script adds the days with another hour from the newest programme
+// (24/12 and 31/12 of 2026: La Primera 13:00, Nocturna 15:00); a tile keeps the usual hour only
+const turnTime = t => regularTime(program().rows.map(r => [r.n, r.d, r.t, r.type, r.j]), turnName(t));
+const turnSpan = (t, short) => '<span data-tt="' + turnName(t) + '"' + (short ? ' data-ts="1"' : '') + '>' + turnTime(t) + '</span>';
+const turnTiles = (h, except) => tiles(h, TURNS.filter(x => x.path !== except).map((x, i) => [x.path, turnName(x.t), 'a las ' + turnSpan(x.t, true), COLORS[(i + 2) % COLORS.length], ICONS.pin]));
 
 // FAQ of the Nocturna page: the hours from the saved LOTBA programme, the Quiniela Plus rule of the Provincia and, when the Tucumán
 // page is built, the hours of the Caja Popular list.

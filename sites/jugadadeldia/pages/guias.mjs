@@ -22,6 +22,7 @@ import { quinielaCurso, quini6Curso } from './curso-loterias.mjs';
 import { faqLd } from './parts.mjs';
 import { TURN_PATHS } from './extractos.mjs';
 import { PDFTOTEXT } from '../../../engine/pdf.mjs';
+import { timesText } from '../client/turnos.js';
 import lotFeed from '../../../tools/feeds/jugadadeldia/loterias.mjs';
 
 const n = q => toNumber(q);
@@ -127,14 +128,14 @@ export const horarios = {
   render(h) {
     const p = program();
     const types = PROG_TYPES.map(t => t.name);
-    const times = Object.fromEntries(types.map(t => [t, [...new Set(p.rows.filter(r => r.type === t).map(r => r.t))]]));
+    const times = Object.fromEntries(types.map(t => [t, timesText(p.rows.map(r => [r.n, r.d, r.t, r.type, r.j]), t)]));
     const codes = Object.keys(PROG_CODES).map(Number);
     const part = (t, c) => { const rs = p.rows.filter(r => r.type === t); const k = rs.filter(r => r.j.includes(c)).length; return k === rs.length ? '<span class="jg-ok">todos</span>' : k ? k + ' de ' + rs.length : '—'; };
     const dm = d => +d.slice(8) + '/' + +d.slice(5, 7);
     return hero(h, { kicker: 'Quiniela · hora argentina', scene: 'quiniela-horarios', lede: 'Cinco sorteos por día, de lunes a sábado, de la Previa a la Nocturna. Abajo, la respuesta para hoy y mañana y la cuenta regresiva al próximo.' }) +
       '<div class="jg-mn">' +
       '<section class="jg-c w2" aria-live="polite"><span class="jg-tag">Hoy</span><h2>¿Hay sorteo?</h2><div data-o="now"><p class="jg-note">La respuesta se calcula con JavaScript, en hora argentina.</p></div><div data-o="next"></div></section>' +
-      '<section class="jg-c"><span class="jg-sm">Los turnos</span><h2>Horarios</h2><table class="jg-tbl" data-nosnippet><tbody>' + types.map(t => { const u = TURN_PATHS[PROG_TYPES.find(x => x.name === t).turno]; return '<tr><td>' + (u && h.built(u) ? '<a href="' + h.href(u) + '">' + t + '</a>' : t) + '</td><td class="n"><span data-tt="' + t + '">' + times[t].join(' / ') + '</span> hs</td></tr>'; }).join('') + '</tbody></table><p class="jg-note">Tocá un turno para ver su último extracto en cada provincia.</p>' +
+      '<section class="jg-c"><span class="jg-sm">Los turnos</span><h2>Horarios</h2><table class="jg-tbl" data-nosnippet><tbody>' + types.map(t => { const u = TURN_PATHS[PROG_TYPES.find(x => x.name === t).turno]; return '<tr><td>' + (u && h.built(u) ? '<a href="' + h.href(u) + '">' + t + '</a>' : t) + '</td><td class="n"><span data-tt="' + t + '">' + times[t] + '</span></td></tr>'; }).join('') + '</tbody></table><p class="jg-note">Tocá un turno para ver su último extracto en cada provincia.</p>' +
       cite(h, ['lotba.quiniela.time-previa', 'lotba.quiniela.time-primera', 'lotba.quiniela.time-matutina', 'lotba.quiniela.time-vespertina', 'lotba.quiniela.time-nocturna'], 'Del programa oficial') + '</section>' +
       '<section class="jg-c w3"><span class="jg-sm">Programa de La Quiniela de la Ciudad, <span data-o="pspan">del ' + dm(p.from) + ' al ' + dm(p.to) + '</span></span><h2>Qué extracto sale en cada turno</h2><div class="jg-tw"><table class="jg-tbl" data-nosnippet><thead><tr><th>Extracto</th>' + types.map(t => '<th class="n">' + t + '</th>').join('') + '</tr></thead><tbody data-o="ptab">' +
       codes.map(c => '<tr><td>' + PROG_CODES[c] + '</td>' + types.map(t => '<td class="n">' + part(t, c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +

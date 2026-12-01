@@ -18,6 +18,22 @@ export function timesOf(rows, type, wd) {
   const rs = rows.filter(r => r[3] === type && (wd === undefined || new Date(r[1] + 'T12:00:00Z').getUTCDay() === wd));
   return [...new Set(rs.map(r => r[2]))];
 }
+export function regularTime(rows, type, wd) {
+  const n = {};
+  for (const r of rows) if (r[3] === type && (wd === undefined || new Date(r[1] + 'T12:00:00Z').getUTCDay() === wd)) n[r[2]] = (n[r[2]] || 0) + 1;
+  const best = Object.entries(n).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
+  return best ? best[0] : null;
+}
+const dm = d => +d.slice(8, 10) + '/' + d.slice(5, 7);
+const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
+export function timesText(rows, type, wd) {
+  const reg = regularTime(rows, type, wd);
+  if (!reg) return '';
+  const other = {};
+  for (const r of rows) if (r[3] === type && r[2] !== reg && (wd === undefined || new Date(r[1] + 'T12:00:00Z').getUTCDay() === wd)) (other[r[2]] = other[r[2]] || []).push(r[1]);
+  const ex = Object.keys(other).sort().map(t => list([...new Set(other[t])].sort().map(dm)) + ': ' + t);
+  return ex.length ? reg + ' (' + ex.join('; ') + ')' : reg;
+}
 let req = null;
 export function programa() {
   if (!req) req = fetch(URL_, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(j => (j && goodProgram(j.data) ? j.data : null)).catch(() => null);
@@ -26,8 +42,9 @@ export function programa() {
 function fill(p) {
   const rows = current(p.rows, monthAr());
   for (const el of document.querySelectorAll('[data-tt]')) {
-    const t = timesOf(rows, el.dataset.tt, el.dataset.wd ? +el.dataset.wd : undefined);
-    if (t.length) el.textContent = t.join(' / ');
+    const wd = el.dataset.wd ? +el.dataset.wd : undefined;
+    const t = el.dataset.ts ? regularTime(rows, el.dataset.tt, wd) : timesText(rows, el.dataset.tt, wd);
+    if (t) el.textContent = t;
   }
 }
 if (typeof document === 'object' && document.querySelector('[data-tt]')) programa().then(p => { if (p) fill(p); });
