@@ -299,6 +299,7 @@ test('Corrientes workbook: seven columns, both blocks agree, the five reference 
   assert.deepEqual(corrientesLinks(readFileSync(new URL('quiniela.html', COR_FX), 'utf8')), [{ turno: 'NOCT', url: 'https://www.loteriacorrentina.gob.ar/_files/ugd/e7f41c_622ab22512d64c1a8e4089fe30511534.xlsx?dn=EXTRACTO%2520NOCTURNO.xlsx' }]);
   assert.deepEqual(corrientesLinks('<a href="/_files/ugd/x.xlsx?dn=POCEADA%2520CORRENTINA.xlsx">'), []);
   assert.deepEqual(corrientesLinks('<a href="https://www.loteriacorrentina.gob.ar/_files/ugd/e7f41c_b5e2ab98b55441d3beb459c56bb70d6d.xlsx?dn=EXTRACTO%2520PRIMERA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx">').map(l => l.turno), ['PRIM']);
+  assert.deepEqual(corrientesLinks('<a href="/_files/ugd/p.xlsx?dn=EXTRACTO%2520PREVIA%2520DE%2520LA%2520MA%25C3%2591ANA.xlsx"><a href="/_files/ugd/v.xlsx?dn=EXTRACTO%2520VESPERTINA%2520DE%2520LA%2520TARDE.xlsx"><a href="/_files/ugd/m.xlsx?dn=EXTRACTO%2520MATUTINO.xlsx">').map(l => l.turno), ['PREV', 'VESP', 'MATU']);
   assert.throws(() => corrientesLinks('<a href="/_files/ugd/z.xlsx?dn=EXTRACTO%2520ESPECIAL.xlsx">'), ProvError);
   const sheets = readXlsx(corBook());
   const cells = sheets[0].cells, ref = Object.keys(cells).find(k => cells[k] === p.cols.chaco[0] && /^U/.test(k));

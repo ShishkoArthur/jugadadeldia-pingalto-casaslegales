@@ -220,8 +220,8 @@ const rowNum = ref => Number(/\d+$/.exec(ref)[0]);
 const serialIso = v => { const n = Number(v); if (!Number.isFinite(n) || n < 40000 || n > 60000) return null; return new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5).toISOString().slice(0, 10); };
 const serialTime = v => { const n = Number(v); if (!Number.isFinite(n) || n < 0 || n >= 1) return null; const m = Math.round(n * 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 // sheet titles (folded, without spaces) -> turn; Previa, Matutina and Vespertina not seen yet, named like the other two
-const COR_TITLES = [[/^(LA)?PREVIA$/, 'PREV'], [/^(LA)?PRIMERA(DELAMANANA)?$/, 'PRIM'], [/^(LA)?MATUTIN[AO]$/, 'MATU'], [/^(LA)?VESPERTIN[AO]$/, 'VESP'], [/^(LA)?NOCTURN[AO]$/, 'NOCT']];
-export const corTitle = v => { const k = fold(String(v)).replace(/ /g, ''); const m = COR_TITLES.find(([re]) => re.test(k)); return m ? m[1] : null; };
+const COR_TITLES = [[/^(LA)?PREVIA$/, 'PREV'], [/^(LA)?PRIMERA$/, 'PRIM'], [/^(LA)?MATUTIN[AO]$/, 'MATU'], [/^(LA)?VESPERTIN[AO]$/, 'VESP'], [/^(LA)?NOCTURN[AO]$/, 'NOCT']];
+export const corTitle = v => { const k = fold(String(v)).replace(/ /g, '').replace(/DE(LA)?(MANANA|TARDE|NOCHE)$/, '');const m = COR_TITLES.find(([re]) => re.test(k)); return m ? m[1] : null; };
 export function parseCorrientes(sheets) {
   const sheet = (sheets || []).find(s => Object.values(s.cells).some(corTitle));
   if (!sheet) bad('Corrientes: no sheet titled with a turn');
